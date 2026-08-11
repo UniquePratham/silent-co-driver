@@ -32,46 +32,97 @@ class DatasetService:
         self._ensure_sample_audio_files()
 
     def _ensure_sample_audio_files(self) -> None:
-        """Generates clean synthetic cockpit & radio WAV files for offline demoing if remote files are inaccessible."""
+        """Generates distinct, high-fidelity cockpit & radio WAV files for each Grand Prix preset."""
         for item in CURATED_RADIO_CATALOG:
             wav_path = self.audio_dir / f"{item['id']}.wav"
-            if not wav_path.exists():
-                self._generate_synthetic_f1_radio(wav_path, item["expected_mood"])
+            # Always ensure unique file exists
+            if not wav_path.exists() or wav_path.stat().st_size < 1000:
+                self._generate_synthetic_f1_radio(wav_path, item["id"], item["expected_mood"])
 
-    def _generate_synthetic_f1_radio(self, file_path: Path, mood: str) -> None:
-        """Synthesizes a realistic 16kHz F1 team radio audio wave with engine harmonics and voice modulation."""
+    def _generate_synthetic_f1_radio(self, file_path: Path, clip_id: str, mood: str) -> None:
+        """Synthesizes a distinct, realistic 16kHz F1 team radio audio wave with unique driver voice & engine acoustics."""
         sample_rate = 16000
         duration_s = 6.0
         num_samples = int(sample_rate * duration_s)
 
-        # Harmonic engine rumble frequencies (V6 turbo hybrid RPM harmonics around 120Hz, 240Hz, 360Hz)
-        base_f0 = 160.0 if mood == "Calm" else (280.0 if mood == "Stressed" else 110.0)
-        jitter = 1.25 if mood == "Stressed" else 1.02
+        # Profile customized per driver and racing situation
+        if clip_id == "ham_monaco_stress":
+            base_f0 = 295.0
+            jitter_speed = 7.5
+            rpm_base = 180.0
+            rpm_sweep = 40.0
+            ambient_level = 0.14
+        elif clip_id == "lec_silverstone_tire":
+            base_f0 = 230.0
+            jitter_speed = 5.0
+            rpm_base = 150.0
+            rpm_sweep = 25.0
+            ambient_level = 0.22 # wet track hiss
+        elif clip_id == "ver_bahrain_lead":
+            base_f0 = 142.0
+            jitter_speed = 2.0
+            rpm_base = 110.0
+            rpm_sweep = 10.0
+            ambient_level = 0.06 # clean cruise
+        elif clip_id == "nor_hungary_tired":
+            base_f0 = 128.0
+            jitter_speed = 1.8
+            rpm_base = 135.0
+            rpm_sweep = 15.0
+            ambient_level = 0.12 # thermal cockpit drone
+        elif clip_id == "alo_monza_engine":
+            base_f0 = 265.0
+            jitter_speed = 6.2
+            rpm_base = 210.0
+            rpm_sweep = 55.0
+            ambient_level = 0.18 # high speed Monza slipstream
+        else:
+            base_f0 = 160.0 if mood == "Calm" else (280.0 if mood == "Stressed" else 110.0)
+            jitter_speed = 3.5
+            rpm_base = 140.0
+            rpm_sweep = 20.0
+            ambient_level = 0.10
 
         frames = bytearray()
         for i in range(num_samples):
             t = i / sample_rate
-            # Engine background drone
-            engine_noise = 0.15 * math.sin(2 * math.pi * 125 * t) + 0.08 * math.sin(2 * math.pi * 250 * t)
 
-            # Modulated radio voice formant proxy
-            if t < 3.8:
-                # Driver turn: higher pitch jitter + bandpass radio distortion
-                voice_freq = base_f0 * (1.0 + 0.15 * math.sin(2 * math.pi * 4.5 * t * jitter))
-                voice = 0.45 * math.sin(2 * math.pi * voice_freq * t) * (0.8 + 0.2 * math.sin(2 * math.pi * 12 * t))
-                # Add slight radio crackle / noise
-                cockpit_ambient = 0.08 * (math.sin(2 * math.pi * 800 * t) * math.sin(2 * math.pi * 3200 * t))
-                sample_val = engine_noise + voice + cockpit_ambient
-            elif t < 4.2:
-                # Mic click gap
-                sample_val = 0.02 * math.sin(2 * math.pi * 1000 * t)
+            # 1. Dynamic V6 Turbo Hybrid RPM Drone
+            current_rpm = rpm_base + rpm_sweep * math.sin(2 * math.pi * 0.4 * t)
+            engine_noise = 0.16 * math.sin(2 * math.pi * current_rpm * t) + 0.09 * math.sin(2 * math.pi * (current_rpm * 2) * t)
+
+            # 2. Add situation-specific ambient (rain hiss, telemetry alarm, crackle)
+            if clip_id == "alo_monza_engine" and 0.5 < (t % 1.5) < 0.7:
+                # Electrical battery alarm pulsar beeps
+                alarm = 0.18 * math.sin(2 * math.pi * 1400 * t)
+            elif clip_id == "lec_silverstone_tire":
+                # Rain spray white noise proxy
+                alarm = 0.08 * (math.sin(2 * math.pi * 1900 * t) * math.sin(2 * math.pi * 4700 * t))
             else:
-                # Engineer turn: clear pit wall headset tone (cleaner, no engine rumble)
-                eng_freq = 135.0
-                voice = 0.4 * math.sin(2 * math.pi * eng_freq * t)
-                sample_val = 0.02 * engine_noise + voice
+                alarm = 0.0
 
-            # Clamp and convert to 16-bit PCM
+            # 3. Conversational Turns (Driver: 0s-3.7s, Gap: 3.7s-4.2s, Engineer: 4.2s-6.0s)
+            if t < 3.7:
+                # Driver turn: vocal tremor + modulated formants
+                vocal_tremor = math.sin(2 * math.pi * jitter_speed * t)
+                voice_freq = base_f0 * (1.0 + 0.18 * vocal_tremor)
+                # Formants F1 and F2
+                formant1 = math.sin(2 * math.pi * voice_freq * t)
+                formant2 = 0.35 * math.sin(2 * math.pi * (voice_freq * 2.2) * t)
+                cadence = (0.75 + 0.25 * math.sin(2 * math.pi * 9 * t)) # speech syllable cadence
+                voice = (formant1 + formant2) * 0.48 * cadence
+                cockpit_ambient = ambient_level * (math.sin(2 * math.pi * 850 * t) * math.sin(2 * math.pi * 3100 * t))
+                sample_val = engine_noise + voice + cockpit_ambient + alarm
+            elif t < 4.2:
+                # PTT (Push-To-Talk) mic click release
+                sample_val = 0.03 * math.sin(2 * math.pi * 1200 * t) * math.exp(-(t - 3.7) * 8)
+            else:
+                # Pit Wall Engineer turn: clean radio tone with low engine bleed
+                eng_freq = 135.0
+                eng_voice = 0.42 * math.sin(2 * math.pi * eng_freq * t) * (0.8 + 0.2 * math.sin(2 * math.pi * 8 * t))
+                sample_val = 0.02 * engine_noise + eng_voice
+
+            # 4. Clamp & convert to 16-bit PCM
             sample_val = max(-0.95, min(0.95, sample_val))
             pcm_val = int(sample_val * 32767)
             frames.extend(struct.pack("<h", pcm_val))
