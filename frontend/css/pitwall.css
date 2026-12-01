@@ -670,6 +670,14 @@ body {
     gap: 12px;
   }
 
+  /* A grid item's default `min-width: auto` is its content's min-content
+     width, so a wide child (the 3D canvas, a long status string) keeps the
+     column wider than the viewport. `min-width: 0` lets the column shrink. */
+  .dashboard-container > *,
+  .full-width-section > * {
+    min-width: 0;
+  }
+
   .viewport-card {
     height: 300px;
   }
