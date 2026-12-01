@@ -159,6 +159,68 @@ body {
   left: 0;
 }
 
+/* Loading state for the 3D model. The GLB is ~24 MB, so on a slow connection
+   this is what the visitor sees instead of a crude placeholder car. */
+.model-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(circle at 50% 45%, rgba(0, 240, 255, 0.06) 0%, transparent 60%);
+  transition: opacity 0.4s ease;
+  z-index: 2;
+}
+
+.model-loader.is-done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.model-loader-ring {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 240, 255, 0.15);
+  border-top-color: var(--f1-cyan);
+  animation: model-spin 0.9s linear infinite;
+}
+
+@keyframes model-spin {
+  to { transform: rotate(360deg); }
+}
+
+.model-loader-label {
+  font-family: var(--font-tech);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--text-muted);
+}
+
+.model-loader-bar {
+  width: 160px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.model-loader-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--f1-cyan);
+  box-shadow: 0 0 8px var(--f1-cyan);
+  transition: width 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-loader-ring { animation: none; }
+}
+
 .viewport-overlay {
   position: absolute;
   top: 16px;

@@ -46,6 +46,14 @@
     <section class="viewport-card glass-panel" id="viewportCard">
       <div class="canvas-container" id="f1CanvasContainer"></div>
 
+      <!-- Shown until the GLB resolves, so the viewport is never an empty box
+           and never a crude placeholder car. -->
+      <div class="model-loader" id="modelLoader">
+        <div class="model-loader-ring"></div>
+        <div class="model-loader-label" id="modelLoaderLabel">LOADING McLAREN MP4/5</div>
+        <div class="model-loader-bar"><span id="modelLoaderBar"></span></div>
+      </div>
+
       <!-- Top Overlay on 3D Viewport -->
       <div class="viewport-overlay">
         <div class="driver-tag-badge">

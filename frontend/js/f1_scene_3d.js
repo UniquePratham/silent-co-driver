@@ -66,8 +66,12 @@ class F1Scene3D {
     // 6. Floor Grid & Paddock Stage
     this.setupFloor();
 
-    // 7. Build Procedural PBR Fallback first (immediate display)
+    // 7. Build Procedural PBR Fallback, but keep it hidden until we know the
+    //    GLB failed. Showing it while the 24 MB model downloads means a visitor
+    //    on a slow connection stares at a crude box-and-cone car for 15+
+    //    seconds and concludes the 3D is broken.
     this.buildProceduralCar();
+    this.carGroup.visible = false;
 
     // 8. Load the User's High-Detail McLaren MP4/5 GLB Model
     this.loadGLBModel('/assets/mclaren_mp45__formula_1.glb');
@@ -273,18 +277,29 @@ class F1Scene3D {
 
         if (loadingText) loadingText.textContent = 'McLAREN MP4/5 (ONLINE)';
         if (loadingPill) loadingPill.style.borderColor = 'var(--f1-green)';
+        this.hideModelLoader();
       },
       (xhr) => {
         if (xhr.lengthComputable) {
           const percent = Math.round((xhr.loaded / xhr.total) * 100);
           if (loadingText) loadingText.textContent = `LOADING MP4/5 (${percent}%)...`;
+          const bar = document.getElementById('modelLoaderBar');
+          if (bar) bar.style.width = `${percent}%`;
         }
       },
       (error) => {
         console.warn('Error loading GLB model (fallback to procedural car):', error);
-        if (loadingText) loadingText.textContent = 'PRODUCERAL PBR (ACTIVE)';
+        // Only now is the placeholder the best thing we have.
+        this.carGroup.visible = true;
+        if (loadingText) loadingText.textContent = 'PROCEDURAL PBR (ACTIVE)';
+        this.hideModelLoader();
       }
     );
+  }
+
+  hideModelLoader() {
+    const loader = document.getElementById('modelLoader');
+    if (loader) loader.classList.add('is-done');
   }
 
   setCameraPreset(preset) {
