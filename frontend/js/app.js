@@ -95,11 +95,14 @@ document.addEventListener('DOMContentLoaded', () => {
   playBtn.addEventListener('click', () => {
     if (!audioPlayer.src) return;
     if (audioPlayer.paused) {
-      audioPlayer.play();
-      isPlaying = true;
-      playIcon.textContent = '❚❚';
-      playText.textContent = 'PAUSE';
-      startWaveformAnimation();
+      audioPlayer.play().then(() => {
+        isPlaying = true;
+        playIcon.textContent = '❚❚';
+        playText.textContent = 'PAUSE';
+        startWaveformAnimation();
+      }).catch(err => {
+        console.warn('Audio autoplay prevented or error:', err);
+      });
     } else {
       audioPlayer.pause();
       isPlaying = false;
@@ -111,10 +114,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   audioPlayer.addEventListener('timeupdate', () => {
     const cur = audioPlayer.currentTime;
-    const dur = audioPlayer.duration || 6.0;
+    const dur = audioPlayer.duration && !isNaN(audioPlayer.duration) ? audioPlayer.duration : 6.0;
     currentTimeEl.textContent = `${cur.toFixed(1)}s`;
     totalTimeEl.textContent = `${dur.toFixed(1)}s`;
-    drawWaveform(cur / dur);
+    drawWaveform(dur > 0 ? cur / dur : 0);
   });
 
   audioPlayer.addEventListener('ended', () => {
@@ -128,7 +131,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function startWaveformAnimation() {
     function loop() {
       if (isPlaying) {
-        const progress = audioPlayer.duration ? audioPlayer.currentTime / audioPlayer.duration : 0;
+        const dur = audioPlayer.duration && !isNaN(audioPlayer.duration) ? audioPlayer.duration : 6.0;
+        const progress = dur > 0 ? audioPlayer.currentTime / dur : 0;
         drawWaveform(progress);
         animFrameId = requestAnimationFrame(loop);
       }
@@ -168,8 +172,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 7. API Communication
-  // Static demo data, used when the Python AI backend is not running.
+  // 7. Static demo data, used when the Python AI backend is not running.
   let staticClips = null;
 
   async function loadStaticClips() {
@@ -179,7 +182,56 @@ document.addEventListener('DOMContentLoaded', () => {
     return staticClips;
   }
 
+  // 8. Reset UI for Active Transmission Change
+  function resetUIForLoading(clipId) {
+    // 1. Immediately stop prior playback
+    audioPlayer.pause();
+    audioPlayer.currentTime = 0;
+    isPlaying = false;
+    playIcon.textContent = '▶';
+    playText.textContent = 'PLAY TRANSMISSION';
+    currentTimeEl.textContent = '0.0s';
+    totalTimeEl.textContent = '6.0s';
+    cancelAnimationFrame(animFrameId);
+
+    // 2. Clear Diarization feed with loading skeleton
+    diarizationFeed.innerHTML = `
+      <div class="diarization-turn" style="opacity: 0.8; border-left-color: var(--f1-cyan); background: rgba(0, 240, 255, 0.05); padding: 14px;">
+        <div class="turn-header">
+          <div class="turn-speaker-label">
+            <span>📡</span>
+            <span style="letter-spacing: 1px;">RECEIVING TEAM RADIO STREAM...</span>
+          </div>
+          <div class="turn-time" style="color: var(--f1-cyan);">LIVE INGEST</div>
+        </div>
+        <div class="turn-text" style="font-style: italic; color: #8E9BAE; margin-top: 6px;">
+          Separating driver cockpit harmonics, F0 pitch prosody & pit wall engineer voice...
+        </div>
+      </div>
+    `;
+
+    // 3. Reset stress values
+    document.getElementById('stressScoreVal').textContent = '--.-';
+    document.getElementById('moodText').textContent = 'ANALYZING...';
+    document.getElementById('confidenceVal').textContent = '--%';
+    document.getElementById('pacePenaltyVal').textContent = 'CALCULATING...';
+    document.getElementById('f0MeanVal').textContent = '--- Hz';
+    document.getElementById('jitterVal').textContent = '0.---';
+
+    explanationList.innerHTML = `
+      <div class="explanation-item">Ingesting 16kHz normalized audio waveform stream...</div>
+      <div class="explanation-item">Extracting vocal prosody, tremor jitter & engine noise ratio...</div>
+    `;
+  }
+
+  // 9. API Communication
   async function analyzeClip(clipId) {
+    resetUIForLoading(clipId);
+
+    // Preload audio immediately
+    audioPlayer.src = `/api/audio/${clipId}`;
+    audioPlayer.load();
+
     try {
       const response = await fetch('/api/analyze-audio', {
         method: 'POST',
@@ -204,6 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function analyzeCustomAudio(base64Audio, filename) {
+    resetUIForLoading('custom');
+
     try {
       const response = await fetch('/api/analyze-audio', {
         method: 'POST',
@@ -217,7 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // 8. Render Dashboard Data
+  // 9. Render Dashboard Data
   function renderDashboard(data) {
     currentAnalysis = data;
     const meta = data.metadata || {};
@@ -322,9 +376,11 @@ document.addEventListener('DOMContentLoaded', () => {
     renderLapChart(telem.lap_history || [], telem.radio_lap || 48);
   }
 
-  // 9. Chart.js Lap Telemetry Curve
+  // 10. Chart.js Lap Telemetry Curve
   function renderLapChart(lapHistory, radioLap) {
-    const ctx = document.getElementById('lapTelemetryChart').getContext('2d');
+    const canvas = document.getElementById('lapTelemetryChart');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
     const labels = lapHistory.map((l) => `L${l.lap}`);
     const lapTimes = lapHistory.map((l) => l.lap_time);
     const stressIndices = lapHistory.map((l) => l.stress_index);
@@ -339,26 +395,28 @@ document.addEventListener('DOMContentLoaded', () => {
         labels: labels,
         datasets: [
           {
-            label: 'Lap Time (seconds)',
+            label: 'Lap Pace (s)',
             data: lapTimes,
             borderColor: '#00F0FF',
-            backgroundColor: 'rgba(0, 240, 255, 0.05)',
-            borderWidth: 2,
-            pointRadius: (ctx) => (lapHistory[ctx.dataIndex]?.lap === radioLap ? 8 : 1),
-            pointBackgroundColor: (ctx) => (lapHistory[ctx.dataIndex]?.lap === radioLap ? '#FF2A24' : '#00F0FF'),
-            pointBorderColor: '#FFF',
+            backgroundColor: 'rgba(0, 240, 255, 0.08)',
+            borderWidth: 2.5,
+            tension: 0.35,
             fill: true,
-            tension: 0.3,
             yAxisID: 'y',
+            pointRadius: (ctx) => (labels[ctx.dataIndex] === `L${radioLap}` ? 6 : 2),
+            pointBackgroundColor: (ctx) => (labels[ctx.dataIndex] === `L${radioLap}` ? '#FF1801' : '#00F0FF'),
           },
           {
-            label: 'Driver Stress Index (0-100)',
+            label: 'Driver Stress Index (FSI)',
             data: stressIndices,
-            borderColor: 'rgba(255, 42, 36, 0.7)',
+            borderColor: '#FF2A24',
+            backgroundColor: 'rgba(255, 42, 36, 0.05)',
+            borderWidth: 2,
             borderDash: [4, 4],
-            borderWidth: 1.5,
-            pointRadius: 0,
+            tension: 0.3,
+            fill: false,
             yAxisID: 'y1',
+            pointRadius: 0,
           },
         ],
       },
@@ -369,13 +427,6 @@ document.addEventListener('DOMContentLoaded', () => {
         plugins: {
           legend: {
             labels: { color: '#8E9BAE', font: { family: 'Rajdhani', size: 12 } },
-          },
-          tooltip: {
-            backgroundColor: 'rgba(14, 18, 28, 0.95)',
-            titleColor: '#00F0FF',
-            bodyColor: '#FFF',
-            borderColor: 'rgba(255,255,255,0.1)',
-            borderWidth: 1,
           },
         },
         scales: {
@@ -404,7 +455,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 10. Initial Load
+  // 11. Dynamic Hardware GPU Detection
+  async function initHardwareStatus() {
+    try {
+      const res = await fetch('/api/health');
+      const data = await res.json();
+      const gpuDisplay = document.getElementById('gpuNameDisplay');
+      if (gpuDisplay) {
+        if (data.device === 'cuda') {
+          gpuDisplay.textContent = `CUDA ACCELERATED • ${data.device_name || 'RTX GPU'}`;
+        } else {
+          gpuDisplay.textContent = `CLOUD COMPUTE • CPU ACCELERATED`;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch hardware health status:', e);
+    }
+  }
+
+  // 12. Initial Load
+  initHardwareStatus();
   analyzeClip(currentClipId);
 
   // Live Clock ticker

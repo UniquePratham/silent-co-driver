@@ -94,8 +94,12 @@ class SpeakerDiarizer:
             speaker_label = "Driver" if is_driver else "Pit Wall"
             confidence = driver_score if is_driver else (1.0 - driver_score)
 
+            # Avoid adding duplicate empty or identical texts
+            if diarized_turns and diarized_turns[-1]["text"] and diarized_turns[-1]["text"] == text:
+                continue
+
             diarized_turns.append({
-                "turn_index": i + 1,
+                "turn_index": len(diarized_turns) + 1,
                 "speaker": speaker_label,
                 "role": role,
                 "start": round(start_s, 2),
