@@ -630,3 +630,89 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* Phones. The header is a single flex row of fixed-width pills and the
+   telemetry grid is three columns, so without this the document is 580px wide
+   inside a 375px viewport. */
+@media (max-width: 720px) {
+  .pitwall-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .brand-section {
+    gap: 10px;
+  }
+
+  .brand-title h1 {
+    font-size: 0.95rem;
+  }
+
+  .brand-title .subtitle {
+    font-size: 0.62rem;
+  }
+
+  .header-status-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .status-pill {
+    font-size: 0.7rem;
+    padding: 4px 10px;
+  }
+
+  .dashboard-container {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .viewport-card {
+    height: 300px;
+  }
+
+  .telemetry-stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .score-num {
+    font-size: 2rem;
+  }
+
+  .score-label {
+    font-size: 0.6rem;
+  }
+
+  .camera-toolbar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cam-btn {
+    font-size: 0.68rem;
+    padding: 5px 9px;
+  }
+
+  .source-selector-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .source-btn {
+    font-size: 0.7rem;
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .telemetry-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .viewport-card {
+    height: 240px;
+  }
+}
