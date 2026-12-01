@@ -238,11 +238,16 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clip_id: clipId }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error('backend unavailable');
+      // A static deployment answers this route with the SPA fallback HTML, so
+      // `response.json()` throws before the status can be checked. Read the
+      // body as text and parse it, so a non-JSON answer falls through to the
+      // demo payloads instead of surfacing as a parse error.
+      const raw = await response.text();
+      if (!response.ok) throw new Error(`backend unavailable (${response.status})`);
+      const data = JSON.parse(raw);
       renderDashboard(data);
     } catch (err) {
-      console.error('Failed to analyze clip:', err);
+      console.warn('Backend unavailable, using demo payloads:', err.message);
       // No backend: fall back to the pre-computed demo payloads.
       try {
         const clips = await loadStaticClips();
@@ -250,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data) renderDashboard(data);
         else console.error('No demo data for clip:', clipId);
       } catch (e) {
-        console.error('Failed to analyze clip:', err);
+        console.error('Failed to load demo data:', e);
       }
     }
   }
@@ -264,10 +269,11 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ audio_base64: base64Audio, filename: filename }),
       });
-      const data = await response.json();
-      renderDashboard(data);
+      const raw = await response.text();
+      if (!response.ok) throw new Error(`backend unavailable (${response.status})`);
+      renderDashboard(JSON.parse(raw));
     } catch (err) {
-      console.error('Failed to analyze custom audio:', err);
+      console.warn('Custom audio analysis needs the Python backend:', err.message);
     }
   }
 
