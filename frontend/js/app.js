@@ -341,7 +341,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5. Speaker Diarization Conversation Feed
     diarizationFeed.innerHTML = '';
-    const turns = data.diarized_turns || [];
+    // The live API returns `diarized_turns`; the pre-computed demo payloads
+    // store the same list as `diarization`. Accept either so the static demo
+    // renders the conversation instead of an empty panel.
+    const turns = data.diarized_turns || data.diarization || [];
     turns.forEach((turn) => {
       const turnDiv = document.createElement('div');
       const isDriver = turn.role === 'driver';
