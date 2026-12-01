@@ -228,6 +228,13 @@ class F1Scene3D {
     const loadingText = document.getElementById('modelLoadingText');
     const loadingPill = document.getElementById('modelLoadingPill');
 
+    // Start the bar sweeping; the first progress event switches it to a real
+    // percentage if the server sent a Content-Length.
+    const loaderBar = document.getElementById('modelLoaderBar');
+    if (loaderBar && loaderBar.parentElement) {
+      loaderBar.parentElement.classList.add('is-indeterminate');
+    }
+
     loader.load(
       glbUrl,
       (gltf) => {
@@ -284,6 +291,8 @@ class F1Scene3D {
           const percent = Math.round((xhr.loaded / xhr.total) * 100);
           if (loadingText) loadingText.textContent = `LOADING MP4/5 (${percent}%)...`;
           const bar = document.getElementById('modelLoaderBar');
+          const track = bar && bar.parentElement;
+          if (track) track.classList.remove('is-indeterminate');
           if (bar) bar.style.width = `${percent}%`;
         }
       },

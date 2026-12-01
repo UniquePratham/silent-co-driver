@@ -194,17 +194,18 @@ body {
 
 .model-loader-label {
   font-family: var(--font-tech);
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.82rem;
+  font-weight: 700;
   letter-spacing: 1.5px;
-  color: var(--text-muted);
+  color: var(--text-main);
+  text-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
 }
 
 .model-loader-bar {
   width: 160px;
   height: 3px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
 }
 
@@ -215,6 +216,18 @@ body {
   background: var(--f1-cyan);
   box-shadow: 0 0 8px var(--f1-cyan);
   transition: width 0.2s ease;
+}
+
+/* When the server does not send a Content-Length the loader cannot report a
+   percentage, so the bar sweeps instead of sitting at zero. */
+.model-loader-bar.is-indeterminate span {
+  width: 40%;
+  animation: model-sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes model-sweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
