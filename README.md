@@ -169,6 +169,8 @@ silent-co-driver/
 - [x] **Interactive 3D Visuals**: 360° McLaren MP4/5 3D model with dynamic reactive stress auras.
 - [x] **100% Automated Test Pass Rate**: Full unit and integration coverage in `pytest`.
 
+The original problem statement is kept at [`docs/grandprix-problem-statements.pdf`](docs/grandprix-problem-statements.pdf).
+
 ---
 
 ## 📄 License & Attribution
